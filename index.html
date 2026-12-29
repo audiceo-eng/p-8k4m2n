@@ -38,9 +38,9 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;font:16px/1.6 sy
   let fromHash = false;
   if (rawKey && rawKey.length >= 32) {
     fromHash = true;
-    try { localStorage.setItem(STORE_KEY, rawKey); } catch {}
+    try { localStorage.setItem(STORE_KEY, rawKey); } catch (storageErr) { console.warn('storage save skipped:', storageErr); }
   } else {
-    try { rawKey = localStorage.getItem(STORE_KEY) || ''; } catch {}
+    try { rawKey = localStorage.getItem(STORE_KEY) || ''; } catch (storageErr) { console.warn('storage read skipped:', storageErr); }
   }
 
   if (!rawKey) {
@@ -75,7 +75,7 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;font:16px/1.6 sy
     document.close();
   } catch (err) {
     if (!fromHash) {
-      try { localStorage.removeItem(STORE_KEY); } catch {}
+      try { localStorage.removeItem(STORE_KEY); } catch (storageErr) { console.warn('storage clear skipped:', storageErr); }
     }
     setMsg('문서를 열 수 없습니다', '전용 링크가 정확한지 확인해 주세요.');
   }
