@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>문서 열람</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;font:16px/1.6 system-ui,-apple-system,sans-serif;background:Canvas;color:CanvasText;padding:24px}
+.box{max-width:420px;text-align:center}
+.muted{opacity:.7;font-size:14px}
+</style>
+</head>
+<body>
+<div class="box" id="msg">
+  <p>불러오는 중…</p>
+</div>
+<script>
+(async () => {
+  const box = document.getElementById('msg');
+  const setMsg = (title, sub) => {
+    box.innerHTML = `<p><strong>${title}</strong></p>${sub ? `<p class="muted">${sub}</p>` : ''}`;
+  };
+  const STORE_KEY = 'p8k4_k_v1';
+  const b64uToBytes = (str) => {
+    const pad = '='.repeat((4 - (str.length % 4)) % 4);
+    const b64 = (str + pad).replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  };
+
+  let rawKey = (location.hash || '').replace(/^#/, '').trim();
+  if (rawKey.startsWith('k=')) rawKey = rawKey.slice(2);
+  let fromHash = false;
+  if (rawKey && rawKey.length >= 32) {
+    fromHash = true;
+    try { localStorage.setItem(STORE_KEY, rawKey); } catch {}
+  } else {
+    try { rawKey = localStorage.getItem(STORE_KEY) || ''; } catch {}
+  }
+
+  if (!rawKey) {
+    setMsg('비공개 문서입니다', '전용 링크로 접속해 주세요.');
+    return;
+  }
+
+  try {
+    const keyBytes = b64uToBytes(rawKey);
+    if (keyBytes.length !== 32) throw new Error('bad key length');
+    const cryptoKey = await crypto.subtle.importKey(
+      'raw',
+      keyBytes,
+      { name: 'AES-GCM' },
+      false,
+      ['decrypt']
+    );
+    const res = await fetch('./data.enc?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (buf.length <= 28) throw new Error('corrupt payload');
+    const iv = buf.slice(0, 12);
+    const ct = buf.slice(12);
+    const plainBuf = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv },
+      cryptoKey,
+      ct
+    );
+    const html = new TextDecoder('utf-8').decode(plainBuf);
+    document.open();
+    document.write(html);
+    document.close();
+  } catch (err) {
+    if (!fromHash) {
+      try { localStorage.removeItem(STORE_KEY); } catch {}
+    }
+    setMsg('문서를 열 수 없습니다', '전용 링크가 정확한지 확인해 주세요.');
+  }
+})();
+</script>
+</body>
+</html>
